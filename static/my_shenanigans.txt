@@ -1,0 +1,198 @@
+#include "main.h"
+#include "lemlib/api.hpp"
+
+// CONTROLLER
+pros::Controller master(pros::E_CONTROLLER_MASTER);
+
+// DRIVETRAIN
+// Temporary ports; update when robot is wired.
+pros::MotorGroup leftDrive({2, 3});
+pros::MotorGroup rightDrive({5, 15});
+
+// PNEUMATICS
+// Update 'A' to whatever ADI port you actually plug the solenoid into.
+pros::adi::DigitalOut piston('A', LOW);
+
+// SWING MECHANISM
+// Both motors run together so the swing has more power.
+pros::MotorGroup swing({7, -8}); // placeholder ports; flip sign on one if they fight each other
+
+// EXTENSION MECHANISM
+// Both motors run together so the extension has more power.
+pros::MotorGroup extension({6, -1}); // placeholder ports; flip sign on one if they fight each other
+
+// INTAKE MECHANISM
+pros::Motor intake(12); // placeholder port; flip sign if it spins backwards
+
+// DRIVE CURVE
+// Cubic curve for finer low-speed control, copied from last year's code.
+double log_drive(double v, double pow)
+{
+    if (v > 0)
+    {
+        return (std::pow(std::abs(v), pow) / std::pow(127, pow)) * 127;
+    }
+    else
+    {
+        return -1 * (std::pow(std::abs(v), pow) / std::pow(127, pow)) * 127;
+    }
+}
+
+// LEMLIB DRIVETRAIN CONFIGURATION
+// All measurements and gearing are placeholders.
+
+lemlib::Drivetrain drivetrain(
+    &leftDrive,
+    &rightDrive,
+    10.75,                 // Track width in inches
+    lemlib::Omniwheel::NEW_325,
+    450,                   // Wheel RPM
+    2                     // Horizontal drift
+);
+
+
+// ODOMETRY SENSORS
+// Temporary IMU port; update when wired.
+pros::Imu imu(10);
+
+// Tracking wheels are not configured yet.
+lemlib::OdomSensors sensors(
+    nullptr,  // Vertical tracking wheel 1
+    nullptr,  // Vertical tracking wheel 2
+    nullptr,  // Horizontal tracking wheel 1
+    nullptr,  // Horizontal tracking wheel 2
+    &imu      // Inertial sensor
+);
+
+
+// PID CONTROLLERS
+// Temporary values; tune once hardware is ready.
+
+lemlib::ControllerSettings linearController(
+    10,    // kP
+    0,     // kI
+    3,     // kD
+    3,     // Anti-windup
+    1,     // Small error range (inches)
+    100,   // Small error timeout (ms)
+    3,     // Large error range (inches)
+    500,   // Large error timeout (ms)
+    20     // Maximum acceleration (slew)
+);
+
+lemlib::ControllerSettings angularController(
+    2,     // kP
+    0,     // kI
+    10,    // kD
+    3,     // Anti-windup
+    1,     // Small error range (degrees)
+    100,   // Small error timeout (ms)
+    3,     // Large error range (degrees)
+    500,   // Large error timeout (ms)
+    0      // Slew
+);
+
+
+// LEMLIB CHASSIS
+lemlib::Chassis chassis(
+    drivetrain,
+    linearController,
+    angularController,
+    sensors
+);
+
+
+// INITIALIZATION
+
+void initialize() {
+    pros::lcd::initialize();
+    pros::lcd::set_text(1, "Calibrating...");
+
+    // Initialize LemLib's odometry and calibrate sensors
+    chassis.calibrate();
+
+    pros::lcd::set_text(1, "Robot Ready!");
+}
+
+
+void disabled() {}
+
+void competition_initialize() {}
+
+// AUTONOMOUS
+
+void autonomous() {
+    // Set starting position (x, y, heading)
+    chassis.setPose(0, 0, 0);
+
+    // Drive forward 24 inches
+    chassis.moveToPoint(0, 24, 2000);
+    chassis.waitUntilDone();
+
+    // Turn 90 degrees clockwise
+    chassis.turnToHeading(90, 1500);
+    chassis.waitUntilDone();
+
+    // Drive another 24 inches
+    chassis.moveToPoint(24, 24, 2000);
+    chassis.waitUntilDone();
+}
+
+// DRIVER CONTROL
+void opcontrol() {
+    bool pistonExtended = false;
+    bool pistonLatch = false;
+
+    while (true) {
+        // movement: left stick = forward/back, right stick = turn
+        int forward = -master.get_analog(pros::E_CONTROLLER_ANALOG_RIGHT_X);  // up = forward, down = backward
+        int turn = -master.get_analog(pros::E_CONTROLLER_ANALOG_LEFT_Y);    // right = right, left = left
+
+        int leftY = log_drive(forward, 3);
+        int rightX = log_drive(turn, 3);
+        rightX *= 0.75; // slower turning, same as Louis's code
+
+        // disable LemLib's own built-in curve since we already curved the input ourselves with log_drive
+        chassis.arcade(leftY, rightX, true);
+
+        // intake: hold R1 to intake, Outtake is Down Key
+        if (master.get_digital(pros::E_CONTROLLER_DIGITAL_R1)) {
+            intake.move(-127);
+        } else if(master.get_digital(pros::E_CONTROLLER_DIGITAL_DOWN)){
+            intake.move(127);
+        } else {
+            intake.move(0);
+        }
+
+        // extension mechanism: hold L1 to move up, hold L2 to move down (both motors move together)
+        if (master.get_digital(pros::E_CONTROLLER_DIGITAL_L1)) {
+            extension.move(127);
+        } else if (master.get_digital(pros::E_CONTROLLER_DIGITAL_L2)) {
+            extension.move(-127);
+        } else {
+            extension.move(0);
+        }
+
+        // toggle piston on R2
+        if (master.get_digital(pros::E_CONTROLLER_DIGITAL_R2)) {
+            if (!pistonLatch) {
+                pistonExtended = !pistonExtended;
+                pistonLatch = true;
+            }
+        } else {
+            pistonLatch = false;
+        }
+        piston.set_value(pistonExtended);
+
+        // swing mechanism: hold A (both motors move together)
+        if (master.get_digital(pros::E_CONTROLLER_DIGITAL_A)) {
+            swing.move(127);
+        } else if (master.get_digital(pros::E_CONTROLLER_DIGITAL_X)) {
+            swing.move(-127);
+        } else {
+            swing.move(0);
+        }
+
+        pros::delay(20);
+    }
+}
