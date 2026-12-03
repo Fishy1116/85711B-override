@@ -6,45 +6,40 @@
 
 pros::Controller master(pros::E_CONTROLLER_MASTER);
 
-pros::Motor lT(LEFT_TOP_PORT, pros::MotorGears::blue, pros::MotorEncoderUnits::degrees);
+pros::Motor lT(LEFT_BACK_PORT, pros::MotorGears::blue, pros::MotorEncoderUnits::degrees);
 pros::Motor lM(LEFT_MID_PORT, pros::MotorGears::blue, pros::MotorEncoderUnits::degrees);
 pros::Motor lF(LEFT_FRONT_PORT, pros::MotorGears::blue, pros::MotorEncoderUnits::degrees);
 
-pros::Motor rT(RIGHT_TOP_PORT, pros::MotorGears::blue, pros::MotorEncoderUnits::degrees);
+pros::Motor rT(RIGHT_BACK_PORT, pros::MotorGears::blue, pros::MotorEncoderUnits::degrees);
 pros::Motor rM(RIGHT_MID_PORT, pros::MotorGears::blue, pros::MotorEncoderUnits::degrees);
 pros::Motor rF(RIGHT_FRONT_PORT, pros::MotorGears::blue, pros::MotorEncoderUnits::degrees);
 
-pros::MotorGroup leftMotors({LEFT_TOP_PORT, LEFT_MID_PORT, LEFT_FRONT_PORT});
-pros::MotorGroup rightMotors({RIGHT_TOP_PORT, RIGHT_MID_PORT, RIGHT_FRONT_PORT});
+pros::MotorGroup leftMotors({LEFT_BACK_PORT, LEFT_MID_PORT, LEFT_FRONT_PORT});
+pros::MotorGroup rightMotors({RIGHT_BACK_PORT, RIGHT_MID_PORT, RIGHT_FRONT_PORT});
 
 pros::Imu imu(IMU_PORT);
-pros::Distance distBack(DIST_BACK_PORT);
+pros::Distance distBack(DIST_BACK_PORT); //distance sensors
 pros::Distance distRight(DIST_RIGHT_PORT);
-
-bool loader_state = false;
-bool mid_state = false;
-bool wing_state = false; 
-bool low_state = false;
+ 
+bool low_state = false; //use for cascade logic maybe
 
 COLOR_STATE selected_color = COLOR_STATE::NONE;
 
-pros::adi::DigitalOut loader(LOADER_PORT, loader_state);
-pros::adi::DigitalOut mid(MID_MECH_PORT, mid_state);
-pros::adi::DigitalOut wing(WING_PORT, wing_state); // high when up
-pros::adi::DigitalOut low(LOW_MECH_PORT, low_state);
+//pros::adi::DigitalOut loader(LOADER_PORT, loader_state);
 
-pros::Motor intakeTop(INTAKE_TOP_PORT, pros::MotorGears::blue, pros::MotorEncoderUnits::degrees);
-pros::Motor intakeBottom(INTAKE_BOTTOM_PORT, pros::MotorGears::blue, pros::MotorEncoderUnits::degrees);
+pros::Motor cascade(CASCADE_PORT, pros::MotorGears::blue, pros::MotorEncoderUnits::degrees);
+pros::Motor intake(INTAKE_PORT, pros::MotorGears::blue, pros::MotorEncoderUnits::degrees);
+pros::Motor hammer(HAMMER_PORT, pros::MotorGears::green, pros::MotorEncoderUnits::degrees);
 
 pros::Optical optical(OPTICAL_PORT);
 
 lemlib::Drivetrain drivetrain(
     &leftMotors,                // left motor group
     &rightMotors,               // right motor group
-    11.3125,                    // track width (between wheels) TODO: measure this
-    lemlib::Omniwheel::NEW_325, // wheel
-    360,                        // drivetrain rpm
-    8                           // 2 for no traction wheels, 8 for traction wheels
+    12.402,                    // track width (between wheels) TODO: measure this
+    lemlib::Omniwheel::NEW_275, // wheel
+    450,                        // drivetrain rpm
+    2                           // 2 for no traction wheels, 8 for traction wheels
 );
 
 float lateral_kp = 8.25; // 7-12 works

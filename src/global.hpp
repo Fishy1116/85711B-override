@@ -14,7 +14,9 @@ extern pros::Motor rT;
 extern pros::Motor rM;
 extern pros::Motor rF;
 
-extern pros::Motor intakeBottom; //add cascade variable maybe piston or motor
+extern pros::Motor intake; //add cascade variable maybe piston or motor
+extern pros::Motor cascade;
+extern pros::Motor hammer;
 
 extern pros::MotorGroup leftMotors;
 extern pros::MotorGroup rightMotors;

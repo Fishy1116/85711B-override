@@ -37,7 +37,6 @@ lv_timer_t *info_timer = nullptr;
 
 void confirm_screen()
 {
-    // large auto confirmation screen
     if (info_timer)
     {
         lv_timer_delete(info_timer);
@@ -102,21 +101,6 @@ void confirm_screen()
     lv_label_set_text(auto_label, auto_text.c_str());
     lv_obj_align(auto_label, LV_ALIGN_CENTER, 0, 0);
     lv_obj_set_style_text_font(auto_label, &lv_font_montserrat_48, 0);
-
-    // blink the color's LED slowly
-    int blink_color;
-    if (selected_color == COLOR_STATE::RED)
-    {
-        blink_color = 0xbb0000;
-    }
-    else if (selected_color == COLOR_STATE::BLUE)
-    {
-        blink_color = 0x0000bb;
-    }
-    else
-    {
-        blink_color = 0x990099; // purple
-    }
 
     if (driver_led_task)
         driver_led_task->notify();
@@ -195,8 +179,8 @@ static void btn_handler(lv_event_t *e)
 void screen_update_task(lv_timer_t *timer)
 {
     // --- TEMPS ---
-    double temps[8] = {lT.get_temperature(), lM.get_temperature(), lF.get_temperature(), rT.get_temperature(), rM.get_temperature(), rF.get_temperature(), intakeBottom.get_temperature()};
-    double maxTemp = *std::max_element(temps, temps + 8);
+    double temps[9] = {lT.get_temperature(), lM.get_temperature(), lF.get_temperature(), rT.get_temperature(), rM.get_temperature(), rF.get_temperature(), intake.get_temperature(),cascade.get_temperature(),hammer.get_temperature()};
+    double maxTemp = *std::max_element(temps, temps + 9);
 
     if (temp_var_label != NULL)
     {
@@ -216,7 +200,7 @@ void screen_update_task(lv_timer_t *timer)
     }
 
     // --- MOTORS ---
-    bool motorsInstalled = lT.is_installed() && lM.is_installed() && lF.is_installed() && rT.is_installed() && rM.is_installed() && rF.is_installed() && intakeBottom.is_installed();
+    bool motorsInstalled = lT.is_installed() && lM.is_installed() && lF.is_installed() && rT.is_installed() && rM.is_installed() && rF.is_installed() && intake.is_installed() && cascade.is_installed() && hammer.is_installed();
     if (connection_var_label != NULL)
     {
         if (motorsInstalled)
@@ -757,29 +741,41 @@ void opcontrol()
         // intake
         if (master.get_digital(pros::E_CONTROLLER_DIGITAL_R1))
         {
-            intakeBottom.move(127);
+            intake.move(-127);
         }
         else if (master.get_digital(pros::E_CONTROLLER_DIGITAL_L1))
         {
-            intakeBottom.move(-127);
+            intake.move(127);
         }
         else
         {
-            intakeBottom.move(0);
+            intake.move(0);
         }
 
         if (master.get_digital(pros::E_CONTROLLER_DIGITAL_R2))
         {
-            //intakeTop.move(127);
+            cascade.move(127);
         }
         else if (master.get_digital(pros::E_CONTROLLER_DIGITAL_L2))
         {
-            //intakeTop.move(-127);
+            cascade.move(-127);
         }
         else
         {
-            //intakeTop.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
-            //intakeTop.move_velocity(0); // brake to prevent balls from coming out
+            cascade.move(0);
+        }
+
+        if (master.get_digital(pros::E_CONTROLLER_DIGITAL_X))
+        {
+            hammer.move(127);
+        }
+        else if (master.get_digital(pros::E_CONTROLLER_DIGITAL_B))
+        {
+            hammer.move(-127);
+        }
+        else
+        {
+            hammer.move(0);
         }
 
         pros::delay(20); // don't break task scheduler
